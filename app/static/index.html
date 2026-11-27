@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Keitaro wrapper</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #f4f5f7;
+    --card: #ffffff;
+    --text: #1c2025;
+    --muted: #6b7280;
+    --border: #dde1e6;
+    --accent: #2f9e5b;
+    --accent-text: #ffffff;
+    --danger: #c0392b;
+    --warn: #e0a800;
+    --warn-bg: #fff7dc;
+    --ok-bg: #e6f6ec;
+    --error-bg: #fdeaea;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #151719;
+      --card: #1e2125;
+      --text: #e8eaed;
+      --muted: #9aa1ab;
+      --border: #30353b;
+      --accent: #3fb36d;
+      --accent-text: #0e1a12;
+      --danger: #ef6a5b;
+      --warn: #e3b341;
+      --warn-bg: #2b2616;
+      --ok-bg: #16281d;
+      --error-bg: #301a1a;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+  main { max-width: 980px; margin: 0 auto; padding: 24px 16px 64px; }
+  h1 { font-size: 22px; margin: 0 0 16px; }
+  h2 { font-size: 18px; margin: 0; }
+  h3 { font-size: 16px; margin: 0; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px;
+    margin-bottom: 16px;
+  }
+  .card > h2 { margin-bottom: 12px; }
+  .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; }
+  .field { display: flex; flex-direction: column; gap: 4px; flex: 1 1 200px; }
+  .field.wide { flex: 2 1 320px; }
+  label { font-size: 13px; color: var(--muted); }
+  input, select {
+    font: inherit;
+    color: inherit;
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px 10px;
+    min-width: 0;
+    width: 100%;
+  }
+  input:focus, select:focus, button:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+  button {
+    font: inherit;
+    color: inherit;
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px 14px;
+    cursor: pointer;
+  }
+  button:hover:not(:disabled) { border-color: var(--muted); }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+  button.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--accent-text);
+    font-weight: 600;
+  }
+  button.danger { color: var(--danger); }
+  button.small { padding: 4px 10px; font-size: 13px; }
+  a { color: var(--accent); }
+  .muted { color: var(--muted); }
+
+  #toasts {
+    position: fixed;
+    right: 16px;
+    bottom: 16px;
+    z-index: 50;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    width: min(360px, calc(100vw - 32px));
+  }
+  .toast {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    padding: 12px 12px 12px 14px;
+    border-radius: 10px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+    animation: toast-in 0.18s ease-out;
+  }
+  .toast.leaving {
+    opacity: 0;
+    transform: translateY(6px);
+    transition: opacity 0.15s, transform 0.15s;
+  }
+  .toast-icon {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    margin-top: 1px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--accent-text);
+  }
+  .toast.ok .toast-icon { background: var(--accent); }
+  .toast.error .toast-icon { background: var(--danger); }
+  .toast.error { border-color: var(--danger); }
+  .toast-text { flex: 1; word-break: break-word; }
+  .toast-close {
+    flex: none;
+    border: 0;
+    padding: 0 6px;
+    font-size: 18px;
+    line-height: 1.2;
+    color: var(--muted);
+  }
+  @keyframes toast-in {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .toast { animation: none; }
+    .toast.leaving { transition: none; }
+  }
+
+  .picker { position: relative; }
+  .suggestions {
+    position: absolute;
+    z-index: 5;
+    left: 0;
+    right: 0;
+    top: 100%;
+    margin: 2px 0 0;
+    padding: 4px;
+    list-style: none;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    max-height: 260px;
+    overflow-y: auto;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
+  }
+  .suggestions[hidden] { display: none; }
+  .suggestions button {
+    display: block;
+    width: 100%;
+    text-align: left;
+    border: 0;
+    padding: 6px 8px;
+  }
+  .suggestions button:hover { background: var(--bg); }
+
+  .campaign-head { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 14px; }
+  .campaign-head h2 { flex: 1 1 auto; word-break: break-word; }
+
+  .stream {
+    border: 1px solid var(--border);
+    border-left: 4px solid var(--border);
+    border-radius: 8px;
+    padding: 14px;
+    margin-bottom: 14px;
+    background: var(--card);
+  }
+  .stream.dirty { border-left-color: var(--warn); background: var(--warn-bg); }
+  .stream-head { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; margin-bottom: 10px; }
+  .badge {
+    font-size: 12px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    border: 1px solid var(--warn);
+    color: var(--warn);
+  }
+
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+  th { font-size: 13px; color: var(--muted); font-weight: 500; }
+  td.share, th.share { text-align: right; white-space: nowrap; width: 90px; }
+  td.actions { white-space: nowrap; text-align: right; }
+  tr.removed td.name { text-decoration: line-through; }
+  tr.removed td { color: var(--muted); }
+  .pinned-mark { font-size: 12px; color: var(--muted); margin-left: 6px; }
+
+  .stream-actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; margin-top: 12px; }
+  .stream-actions .picker { flex: 1 1 260px; }
+  .stream-actions .spacer { flex: 1 1 auto; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Keitaro wrapper</h1>
+
+
+  <section class="card">
+    <h2>Create a campaign</h2>
+    <div class="row" id="create-row">
+      <div class="field">
+        <label for="name">Name</label>
+        <input id="name" type="text" placeholder="campaign name" autocomplete="off">
+      </div>
+      <div class="field">
+        <label for="countries">Country code</label>
+        <input id="countries" type="text" placeholder="UZ, AU, MX" autocomplete="off">
+      </div>
+      <div class="field wide" id="create-offer-field">
+        <label for="create-offer">Offer</label>
+      </div>
+      <button id="create-button" type="button" class="primary">Create</button>
+    </div>
+    <p class="muted" id="prefix-hint"></p>
+  </section>
+
+  <section class="card">
+    <h2>Open an existing campaign</h2>
+    <div class="row">
+      <div class="field wide">
+        <label for="campaign-select">Your campaigns in Keitaro</label>
+        <select id="campaign-select"></select>
+      </div>
+      <button id="open-button" type="button">Fetch streams from KT</button>
+      <button id="reload-button" type="button">Reload list</button>
+    </div>
+  </section>
+
+  <section id="campaign"></section>
+</main>
+<ol id="toasts" aria-live="polite"></ol>
+
+<script>
+"use strict";
+
+const $ = (selector) => document.querySelector(selector);
+
+function el(tag, props, ...children) {
+  const node = document.createElement(tag);
+  for (const [key, value] of Object.entries(props || {})) {
+    if (key === "class") node.className = value;
+    else if (key.startsWith("on")) node.addEventListener(key.slice(2), value);
+    else if (value !== false && value != null) node.setAttribute(key, value === true ? "" : value);
+  }
+  for (const child of children.flat()) {
+    if (child == null || child === false) continue;
+    node.append(child.nodeType ? child : document.createTextNode(String(child)));
+  }
+  return node;
+}
+
+async function api(method, path, body) {
+  const options = { method: method, headers: {} };
+  if (body !== undefined) {
+    options.headers["Content-Type"] = "application/json";
+    options.body = JSON.stringify(body);
+  }
+  let response;
+  try {
+    response = await fetch(path, options);
+  } catch (error) {
+    throw new Error("Cannot reach the server");
+  }
+  let data = null;
+  try { data = await response.json(); } catch (error) { /* empty body */ }
+  if (!response.ok) {
+    let detail = data && data.detail;
+    if (Array.isArray(detail)) detail = detail.map((item) => item.msg).join("; ");
+    throw new Error(detail || "Request failed (" + response.status + ")");
+  }
+  return data;
+}
+
+const MAX_TOASTS = 4;
+
+function dismissToast(toast) {
+  if (!toast.isConnected || toast.classList.contains("leaving")) return;
+  toast.classList.add("leaving");
+  setTimeout(() => toast.remove(), 160);
+}
+
+// kind is "ok" or "error"; errors stay longer. Hovering pauses the timer.
+function showMessage(text, kind) {
+  const container = $("#toasts");
+  const duration = kind === "error" ? 8000 : 3500;
+  let timer = null;
+
+  const toast = el("li", { class: "toast " + kind, role: kind === "error" ? "alert" : "status" },
+    el("span", { class: "toast-icon", "aria-hidden": "true" }, kind === "error" ? "!" : "\u2713"),
+    el("span", { class: "toast-text" }, text),
+    el("button", {
+      type: "button", class: "toast-close", "aria-label": "Dismiss",
+      onclick: () => dismissToast(toast),
+    }, "\u00d7"));
+
+  const start = () => { timer = setTimeout(() => dismissToast(toast), duration); };
+  toast.addEventListener("mouseenter", () => clearTimeout(timer));
+  toast.addEventListener("mouseleave", start);
+
+  container.append(toast);
+  while (container.children.length > MAX_TOASTS) container.firstChild.remove();
+  start();
+}
+
+async function run(button, work) {
+  if (button) button.disabled = true;
+  try {
+    await work();
+  } catch (error) {
+    showMessage(error.message, "error");
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
+
+/* ---- offer autocomplete ---------------------------------------------------- */
+
+function offerPicker(placeholder, inputId) {
+  let selected = null;
+  let timer = null;
+  const input = el("input", {
+    id: inputId, type: "text", placeholder: placeholder, autocomplete: "off",
+  });
+  const list = el("ul", { class: "suggestions", hidden: true });
+  const wrap = el("div", { class: "picker" }, input, list);
+
+  function choose(offer) {
+    selected = offer;
+    input.value = offer.name;
+    list.hidden = true;
+  }
+
+  async function search() {
+    const query = input.value.trim();
+    if (!query) { list.hidden = true; return; }
+    try {
+      const offers = await api("GET", "/api/offers?q=" + encodeURIComponent(query));
+      list.replaceChildren(...offers.map((offer) => el("li", {},
+        el("button", { type: "button", onclick: () => choose(offer) },
+          offer.name + (offer.country.length ? "  ·  " + offer.country.join(", ") : "")))));
+      list.hidden = offers.length === 0;
+    } catch (error) {
+      list.hidden = true;
+    }
+  }
+
+  input.addEventListener("input", () => {
+    selected = null;
+    clearTimeout(timer);
+    timer = setTimeout(search, 200);
+  });
+  document.addEventListener("click", (event) => {
+    if (!wrap.contains(event.target)) list.hidden = true;
+  });
+
+  return {
+    element: wrap,
+    // the picked offer, or a plain number typed by hand
+    value() {
+      if (selected) return selected.id;
+      const typed = input.value.trim();
+      const number = parseInt(typed, 10);
+      return String(number) === typed ? number : null;
+    },
+    clear() { selected = null; input.value = ""; list.hidden = true; },
+  };
+}
+
+/* ---- campaign view ----------------------------------------------------------- */
+
+let campaign = null;
+
+function replaceStream(updated) {
+  campaign.streams = campaign.streams.map((s) => (s.id === updated.id ? updated : s));
+  renderCampaign();
+}
+
+async function streamAction(stream, method, path, body, doneText) {
+  const updated = await api(method, "/api/streams/" + stream.id + path, body);
+  replaceStream(updated);
+  if (doneText) showMessage(doneText, "ok");
+}
+
+async function fetchCampaign() {
+  campaign = await api("POST", "/api/campaigns/" + campaign.id + "/fetch");
+  renderCampaign();
+  showMessage("Streams fetched from Keitaro", "ok");
+}
+
+function offerRow(stream, offer) {
+  const removed = offer.status === "removed";
+  const base = "/offers/" + offer.offer_id;
+  const label = offer.name || ("Offer " + offer.offer_id);
+
+  const buttons = [];
+  if (removed) {
+    buttons.push(el("button", {
+      type: "button", class: "small",
+      onclick: (event) => run(event.currentTarget,
+        () => streamAction(stream, "POST", base + "/bring-back")),
+    }, "Bring back"));
+  } else {
+    buttons.push(el("button", {
+      type: "button", class: "small",
+      onclick: (event) => run(event.currentTarget,
+        () => streamAction(stream, "PUT", base + "/pin", { pinned: !offer.pinned })),
+    }, offer.pinned ? "Unpin" : "Pin"));
+    buttons.push(" ");
+    buttons.push(el("button", {
+      type: "button", class: "small danger",
+      onclick: (event) => run(event.currentTarget,
+        () => streamAction(stream, "DELETE", base)),
+    }, "Remove"));
+  }
+
+  return el("tr", { class: removed ? "removed" : "" },
+    el("td", { class: "name" }, label,
+      offer.pinned ? el("span", { class: "pinned-mark" }, "pinned") : null),
+    el("td", { class: "share" }, offer.share + "%"),
+    el("td", { class: "actions" }, buttons));
+}
+
+function renderStream(stream) {
+  const card = el("section", { class: "stream" + (stream.dirty ? " dirty" : "") });
+  card.append(el("div", { class: "stream-head" },
+    el("h3", {}, stream.name),
+    el("span", { class: "muted" }, "position " + stream.position),
+    stream.dirty ? el("span", { class: "badge" }, "Unpublished changes") : null));
+
+  if (!stream.has_offers) {
+    card.append(el("p", { class: "muted" }, "No offers in this stream."));
+    return card;
+  }
+
+  card.append(el("div", { class: "table-wrap" }, el("table", {},
+    el("thead", {}, el("tr", {},
+      el("th", {}, "Offer"), el("th", { class: "share" }, "Share"), el("th", {}))),
+    el("tbody", {}, stream.offers.map((offer) => offerRow(stream, offer))))));
+
+  const picker = offerPicker("Search an offer by id or name", "add-" + stream.id);
+  const addButton = el("button", {
+    type: "button",
+    onclick: (event) => run(event.currentTarget, async () => {
+      const offerId = picker.value();
+      if (offerId == null) {
+        throw new Error("Pick an offer from the list or type its id");
+      }
+      await streamAction(stream, "POST", "/offers", { offer_id: offerId });
+    }),
+  }, "Add");
+
+  const cancelButton = el("button", {
+    type: "button", disabled: !stream.dirty,
+    onclick: (event) => run(event.currentTarget,
+      () => streamAction(stream, "POST", "/cancel", undefined, "Changes cancelled")),
+  }, "Cancel");
+
+  const pushButton = el("button", {
+    type: "button", class: "primary", disabled: !stream.dirty,
+    onclick: (event) => run(event.currentTarget,
+      () => streamAction(stream, "POST", "/push", undefined, "Published to Keitaro")),
+  }, "Push to KT");
+
+  card.append(el("div", { class: "stream-actions" },
+    picker.element, addButton, el("span", { class: "spacer" }), cancelButton, pushButton));
+  return card;
+}
+
+function renderCampaign() {
+  const root = $("#campaign");
+  root.replaceChildren();
+  if (!campaign) return;
+  root.append(el("div", { class: "card" },
+    el("div", { class: "campaign-head" },
+      el("h2", {}, campaign.name),
+      el("a", { href: campaign.admin_url, target: "_blank", rel: "noopener" }, "View in KT"),
+      el("button", {
+        type: "button",
+        onclick: (event) => run(event.currentTarget, fetchCampaign),
+      }, "Fetch streams from KT")),
+    campaign.streams.map(renderStream)));
+}
+
+/* ---- the two cards at the top -------------------------------------------------- */
+
+const createPicker = offerPicker("Search an offer by id or name", "create-offer");
+$("#create-offer-field").append(createPicker.element);
+
+async function loadKeitaroCampaigns() {
+  const select = $("#campaign-select");
+  const campaigns = await api("GET", "/api/keitaro/campaigns");
+  select.replaceChildren(...campaigns.map((item) =>
+    el("option", { value: item.id }, item.name + " (#" + item.id + ")")));
+  $("#open-button").disabled = campaigns.length === 0;
+}
+
+$("#create-button").addEventListener("click", (event) =>
+  run(event.currentTarget, async () => {
+    const offerId = createPicker.value();
+    if (offerId == null) throw new Error("Pick an offer from the list or type its id");
+    campaign = await api("POST", "/api/campaigns", {
+      name: $("#name").value,
+      countries: $("#countries").value,
+      offer_id: offerId,
+    });
+    renderCampaign();
+    showMessage("Campaign created: " + campaign.name, "ok");
+    $("#name").value = "";
+    createPicker.clear();
+    await loadKeitaroCampaigns();
+  }));
+
+$("#open-button").addEventListener("click", (event) =>
+  run(event.currentTarget, async () => {
+    const id = parseInt($("#campaign-select").value, 10);
+    if (!id) throw new Error("Choose a campaign first");
+    campaign = await api("POST", "/api/campaigns/import", { keitaro_id: id });
+    renderCampaign();
+    showMessage("Streams fetched from Keitaro", "ok");
+  }));
+
+$("#reload-button").addEventListener("click", (event) =>
+  run(event.currentTarget, loadKeitaroCampaigns));
+
+(async function init() {
+  try {
+    const config = await api("GET", "/api/config");
+    $("#prefix-hint").textContent =
+      "The prefix " + config.campaign_prefix + " is added to the name automatically.";
+  } catch (error) { /* the hint is optional */ }
+  try {
+    await loadKeitaroCampaigns();
+  } catch (error) {
+    showMessage(error.message, "error");
+  }
+})();
+</script>
+</body>
+</html>
