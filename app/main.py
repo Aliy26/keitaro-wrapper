@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI
 from fastapi.responses import FileResponse, JSONResponse
 
 from app.config import get_settings
@@ -34,33 +34,54 @@ app = FastAPI(title="Keitaro wrapper")
 
 # ---- errors -> clean JSON responses -----------------------------------------
 
-def _error(status_code: int, message: str) -> JSONResponse:
-    return JSONResponse(status_code=status_code, content={"detail": message})
+class NotFound(Exception):
+    """A campaign or stream id that does not exist."""
+
+    def __init__(self, message: str, code: str):
+        super().__init__(message)
+        self.code = code
+        self.params = {}
+
+
+def _error(status_code: int, message: str, exc=None) -> JSONResponse:
+    """`detail` is always English text; `code` and `params` (when present) let
+    the page show the same message in the user's language."""
+    content = {"detail": message}
+    code = getattr(exc, "code", None)
+    if code:
+        content["code"] = code
+        content["params"] = getattr(exc, "params", None) or {}
+    return JSONResponse(status_code=status_code, content=content)
 
 
 @app.exception_handler(InputError)
 async def input_error_handler(request, exc):
-    return _error(422, str(exc))
+    return _error(422, str(exc), exc)
 
 
 @app.exception_handler(OfferNotFound)
 async def offer_not_found_handler(request, exc):
-    return _error(422, str(exc))
+    return _error(422, str(exc), exc)
 
 
 @app.exception_handler(EditorError)
 async def editor_error_handler(request, exc):
-    return _error(409, str(exc))
+    return _error(409, str(exc), exc)
 
 
 @app.exception_handler(ShareError)
 async def share_error_handler(request, exc):
-    return _error(409, str(exc))
+    return _error(409, str(exc), exc)
 
 
 @app.exception_handler(CreationError)
 async def creation_error_handler(request, exc):
-    return _error(502, exc.message)
+    return _error(502, exc.message, exc)
+
+
+@app.exception_handler(NotFound)
+async def not_found_handler(request, exc):
+    return _error(404, str(exc), exc)
 
 
 @app.exception_handler(KeitaroError)
@@ -81,14 +102,14 @@ def get_client():
 def _campaign_or_404(db, campaign_id: int) -> Campaign:
     campaign = db.get(Campaign, campaign_id)
     if campaign is None:
-        raise HTTPException(status_code=404, detail="Campaign not found")
+        raise NotFound("Campaign not found", code="campaign_not_found")
     return campaign
 
 
 def _stream_or_404(db, stream_id: int) -> Stream:
     stream = db.get(Stream, stream_id)
     if stream is None:
-        raise HTTPException(status_code=404, detail="Stream not found")
+        raise NotFound("Stream not found", code="stream_not_found")
     return stream
 
 
@@ -140,6 +161,9 @@ def create_campaign(
             "Campaign " + str(created.campaign_id) + " was created in Keitaro, "
             "but loading it failed: " + exc.message,
             campaign_id=created.campaign_id,
+            code="campaign_loaded_failed",
+            id=created.campaign_id,
+            reason=exc.message,
         )
     return campaign_view(campaign, settings.keitaro_base_url)
 

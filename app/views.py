@@ -1,5 +1,21 @@
 """Turn model objects into the JSON the page uses."""
+from typing import Optional
+
 from app.creator import campaign_admin_url
+from app.models import STATUS_REMOVED
+
+
+def change_of(link) -> Optional[str]:
+    """What is unpublished on this offer: added / removed / restored / share."""
+    if not link.is_dirty:
+        return None
+    if link.published_status is None:
+        return "added"
+    if link.status == STATUS_REMOVED:
+        return "removed"
+    if link.published_status == STATUS_REMOVED:
+        return "restored"
+    return "share"
 
 
 def offer_view(link) -> dict:
@@ -10,6 +26,8 @@ def offer_view(link) -> dict:
         "share": link.share,
         "pinned": bool(link.pinned),
         "dirty": link.is_dirty,
+        "change": change_of(link),
+        "published_share": link.published_share,
     }
 
 

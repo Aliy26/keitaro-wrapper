@@ -28,6 +28,11 @@ from app.shares import OfferInput, ShareError, calculate_shares
 class EditorError(Exception):
     """The requested change is not possible. Nothing was changed."""
 
+    def __init__(self, message: str, code: str = None, **params):
+        super().__init__(message)
+        self.code = code
+        self.params = params
+
 
 # ---- helpers ---------------------------------------------------------------
 
@@ -41,7 +46,11 @@ def find_link(stream: Stream, offer_id: int) -> Optional[StreamOffer]:
 def _require_link(stream: Stream, offer_id: int) -> StreamOffer:
     link = find_link(stream, offer_id)
     if link is None:
-        raise EditorError("Offer " + str(offer_id) + " is not in this stream")
+        raise EditorError(
+            "Offer " + str(offer_id) + " is not in this stream",
+            code="offer_not_in_stream",
+            id=offer_id,
+        )
     return link
 
 
@@ -76,13 +85,18 @@ def _apply_shares(stream: Stream, shares: Dict[int, int]) -> None:
 
 def add_offer(stream: Stream, offer_id: int, offer_name: str = "") -> StreamOffer:
     if not stream.offers:
-        raise EditorError("This stream has no offers and cannot be edited")
+        raise EditorError(
+            "This stream has no offers and cannot be edited",
+            code="stream_not_editable",
+        )
 
     existing = find_link(stream, offer_id)
     if existing is not None:
         if existing.status == STATUS_ACTIVE:
             raise EditorError(
-                "Offer " + str(offer_id) + " is already in this stream"
+                "Offer " + str(offer_id) + " is already in this stream",
+                code="offer_already_in_stream",
+                id=offer_id,
             )
         return bring_back(stream, offer_id)
 
@@ -104,7 +118,11 @@ def add_offer(stream: Stream, offer_id: int, offer_name: str = "") -> StreamOffe
 def remove_offer(stream: Stream, offer_id: int) -> None:
     link = _require_link(stream, offer_id)
     if link.status != STATUS_ACTIVE:
-        raise EditorError("Offer " + str(offer_id) + " is already removed")
+        raise EditorError(
+            "Offer " + str(offer_id) + " is already removed",
+            code="offer_already_removed",
+            id=offer_id,
+        )
 
     shares = calculate_shares(_inputs(stream, {offer_id: (False, False)}))
     if link.published_status is None:
@@ -119,7 +137,11 @@ def remove_offer(stream: Stream, offer_id: int) -> None:
 def bring_back(stream: Stream, offer_id: int) -> StreamOffer:
     link = _require_link(stream, offer_id)
     if link.status == STATUS_ACTIVE:
-        raise EditorError("Offer " + str(offer_id) + " is not removed")
+        raise EditorError(
+            "Offer " + str(offer_id) + " is not removed",
+            code="offer_not_removed",
+            id=offer_id,
+        )
 
     shares = calculate_shares(_inputs(stream, {offer_id: (True, False)}))
     link.status = STATUS_ACTIVE
@@ -136,7 +158,9 @@ def set_pin(stream: Stream, offer_id: int, pinned: bool) -> StreamOffer:
     """
     link = _require_link(stream, offer_id)
     if link.status != STATUS_ACTIVE:
-        raise EditorError("Only active offers can be pinned")
+        raise EditorError(
+            "Only active offers can be pinned", code="only_active_pinned"
+        )
     link.pinned = pinned
     return link
 
@@ -161,13 +185,16 @@ def push(stream: Stream, client) -> bool:
     active = [link for link in stream.offers if link.status == STATUS_ACTIVE]
     if not active:
         raise EditorError(
-            "A stream needs at least one active offer before it can be published"
+            "A stream needs at least one active offer before it can be published",
+            code="push_no_active",
         )
     total = sum(link.share for link in active)
     if total != 100:
         raise ShareError(
             "Shares add up to " + str(total) + "%, not 100%. Change an offer "
-            "(add, remove or bring one back) to recalculate them"
+            "(add, remove or bring one back) to recalculate them",
+            code="push_sum",
+            total=total,
         )
 
     # If this raises, nothing local has changed and the draft is still there.

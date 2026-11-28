@@ -44,7 +44,7 @@
     font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   }
   main { max-width: 980px; margin: 0 auto; padding: 24px 16px 64px; }
-  h1 { font-size: 22px; margin: 0 0 16px; }
+  h1 { font-size: 22px; margin: 0; }
   h2 { font-size: 18px; margin: 0; }
   h3 { font-size: 16px; margin: 0; }
   .card {
@@ -195,9 +195,9 @@
     margin-bottom: 14px;
     background: var(--card);
   }
-  .stream.dirty { border-left-color: var(--warn); background: var(--warn-bg); }
   .stream-head { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; margin-bottom: 10px; }
   .badge {
+    display: inline-block;
     font-size: 12px;
     padding: 2px 8px;
     border-radius: 999px;
@@ -213,46 +213,66 @@
   td.actions { white-space: nowrap; text-align: right; }
   tr.removed td.name { text-decoration: line-through; }
   tr.removed td { color: var(--muted); }
+  tr.dirty-row td { background: var(--warn-bg); }
+  tr.dirty-row td:first-child { box-shadow: inset 4px 0 0 var(--warn); }
+  td.name .badge { margin-left: 8px; white-space: nowrap; }
   .pinned-mark { font-size: 12px; color: var(--muted); margin-left: 6px; }
 
   .stream-actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; margin-top: 12px; }
   .stream-actions .picker { flex: 1 1 260px; }
   .stream-actions .spacer { flex: 1 1 auto; }
+
+  .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+  .top h1 { margin: 0; }
+  .lang { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+  .lang button { border: 0; border-radius: 0; padding: 6px 12px; font-size: 13px; font-weight: 600; color: var(--muted); }
+  .lang button[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); }
+  .toast-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+  .toast-title { font-weight: 600; }
+  .toast-lines { margin: 0; padding-left: 18px; color: var(--muted); font-size: 13px; }
+  .toast-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 4px; }
+  .toast.confirm { border-color: var(--warn); }
+  .toast.confirm .toast-icon { background: var(--warn); }
 </style>
 </head>
 <body>
 <main>
-  <h1>Keitaro wrapper</h1>
-
+  <header class="top">
+    <h1>Keitaro wrapper</h1>
+    <div class="lang" role="group" aria-label="Language / Язык">
+      <button type="button" data-lang="en" aria-pressed="true">EN</button>
+      <button type="button" data-lang="ru" aria-pressed="false">RU</button>
+    </div>
+  </header>
 
   <section class="card">
-    <h2>Create a campaign</h2>
+    <h2 data-i18n="create.title">Create a campaign</h2>
     <div class="row" id="create-row">
       <div class="field">
-        <label for="name">Name</label>
-        <input id="name" type="text" placeholder="campaign name" autocomplete="off">
+        <label for="name" data-i18n="create.name">Name</label>
+        <input id="name" type="text" data-i18n-placeholder="create.name_ph" placeholder="campaign name" autocomplete="off">
       </div>
       <div class="field">
-        <label for="countries">Country code</label>
-        <input id="countries" type="text" placeholder="UZ, AU, MX" autocomplete="off">
+        <label for="countries" data-i18n="create.countries">Country code</label>
+        <input id="countries" type="text" data-i18n-placeholder="create.countries_ph" placeholder="UZ, AU, MX" autocomplete="off">
       </div>
       <div class="field wide" id="create-offer-field">
-        <label for="create-offer">Offer</label>
+        <label for="create-offer" data-i18n="create.offer">Offer</label>
       </div>
-      <button id="create-button" type="button" class="primary">Create</button>
+      <button id="create-button" type="button" class="primary" data-i18n="create.button">Create</button>
     </div>
     <p class="muted" id="prefix-hint"></p>
   </section>
 
   <section class="card">
-    <h2>Open an existing campaign</h2>
+    <h2 data-i18n="open.title">Open an existing campaign</h2>
     <div class="row">
       <div class="field wide">
-        <label for="campaign-select">Your campaigns in Keitaro</label>
+        <label for="campaign-select" data-i18n="open.label">Your campaigns in Keitaro</label>
         <select id="campaign-select"></select>
       </div>
-      <button id="open-button" type="button">Fetch streams from KT</button>
-      <button id="reload-button" type="button">Reload list</button>
+      <button id="open-button" type="button" data-i18n="btn.fetch">Fetch streams from KT</button>
+      <button id="reload-button" type="button" data-i18n="btn.reload">Reload list</button>
     </div>
   </section>
 
@@ -264,6 +284,244 @@
 "use strict";
 
 const $ = (selector) => document.querySelector(selector);
+
+/* ---- translations ----------------------------------------------------------
+   Russian uses the terms of the Keitaro interface and of the team's own tool:
+   поток, оффер, кампания, доля, гео, опубликовать. */
+
+const I18N = {
+  en: {
+    "create.title": "Create a campaign",
+    "create.name": "Name",
+    "create.name_ph": "campaign name",
+    "create.countries": "Country code",
+    "create.countries_ph": "UZ, AU, MX",
+    "create.offer": "Offer",
+    "create.button": "Create",
+    "create.prefix_hint": "The prefix {prefix} is added to the name automatically.",
+    "open.title": "Open an existing campaign",
+    "open.label": "Your campaigns in Keitaro",
+    "offer.search_ph": "Search an offer by id or name",
+    "offer.fallback_name": "Offer {id}",
+    "offer.pinned": "pinned",
+    "campaign.view": "View in KT",
+    "stream.position": "position {n}",
+    "stream.no_offers": "No offers in this stream.",
+    "stream.pending": { one: "{n} unpublished change", other: "{n} unpublished changes" },
+    "table.offer": "Offer",
+    "table.share": "Share",
+    "btn.fetch": "Fetch streams from KT",
+    "btn.reload": "Reload list",
+    "btn.pin": "Pin",
+    "btn.unpin": "Unpin",
+    "btn.remove": "Remove",
+    "btn.bring_back": "Bring back",
+    "btn.add": "Add",
+    "btn.cancel": "Cancel",
+    "btn.push": "Push to KT",
+    "btn.undo": "Undo",
+    "change.added": "New, not published",
+    "change.removed": "Removal not published",
+    "change.restored": "Restore not published",
+    "change.share": "Share changed",
+    "change.was": "Was {n}%",
+    "change.pending": "Not published",
+    "change.title": "This change is not in Keitaro yet",
+    "toast.created": "Campaign created: {name}",
+    "toast.fetched": "Streams fetched from Keitaro",
+    "toast.published": "Published to Keitaro",
+    "toast.cancelled": "Changes cancelled",
+    "toast.removed": "Offer removed: {name}",
+    "toast.dismiss": "Dismiss",
+    "confirm.push_title": "Publish to Keitaro?",
+    "confirm.push_note": "This changes how traffic is split in Keitaro.",
+    "confirm.push_button": "Publish",
+    "confirm.add": "Add: {name} ({share}%)",
+    "confirm.remove": "Remove: {name}",
+    "confirm.restore": "Restore: {name} ({share}%)",
+    "confirm.share": "Change: {name}, {old}% \u2192 {share}%",
+    "err.server": "Cannot reach the server",
+    "err.request_failed": "Request failed ({status})",
+    "err.invalid_input": "Please check the data you entered",
+    "err.pick_offer": "Pick an offer from the list or type its id",
+    "err.pick_campaign": "Choose a campaign first",
+    "error.name_required": "Campaign name is required",
+    "error.name_too_long": "Campaign name is too long (max {max} characters)",
+    "error.country_required": "Country code is required",
+    "error.unknown_country": "Unknown country code: {country}",
+    "error.offer_id_invalid": "Offer id must be a positive number",
+    "error.offer_not_found": "Offer {id} does not exist",
+    "error.offer_check_failed": "Could not check the offer. {reason}",
+    "error.campaign_create_failed": "Could not create the campaign. {reason}",
+    "error.streams_failed_deleted": "Could not create the streams. {reason} The unfinished campaign was deleted.",
+    "error.streams_failed_left": "Could not create the streams. {reason} The unfinished campaign {campaign} could not be deleted; please remove it in Keitaro.",
+    "error.campaign_loaded_failed": "Campaign {id} was created in Keitaro, but loading it failed: {reason}",
+    "error.offer_not_in_stream": "Offer {id} is not in this stream",
+    "error.offer_already_in_stream": "Offer {id} is already in this stream",
+    "error.stream_not_editable": "This stream has no offers and cannot be edited",
+    "error.offer_already_removed": "Offer {id} is already removed",
+    "error.offer_not_removed": "Offer {id} is not removed",
+    "error.only_active_pinned": "Only active offers can be pinned",
+    "error.push_no_active": "A stream needs at least one active offer before it can be published",
+    "error.push_sum": "Shares add up to {total}%, not 100%. Change an offer (add, remove or bring one back) to recalculate them",
+    "error.duplicate_offers": "Duplicate offer ids",
+    "error.pin_out_of_range": "Pinned share {share}% is out of range",
+    "error.pins_over_100": "Pinned shares add up to {total}%, more than 100%",
+    "error.all_pinned_not_100": "All offers are pinned but add up to {total}%, not 100%",
+    "error.campaign_not_found": "Campaign not found",
+    "error.stream_not_found": "Stream not found",
+  },
+  ru: {
+    "create.title": "Создать кампанию",
+    "create.name": "Название",
+    "create.name_ph": "название кампании",
+    "create.countries": "Гео (код страны)",
+    "create.countries_ph": "UZ, AU, MX",
+    "create.offer": "Оффер",
+    "create.button": "Создать",
+    "create.prefix_hint": "Префикс {prefix} добавляется к названию автоматически.",
+    "open.title": "Открыть существующую кампанию",
+    "open.label": "Ваши кампании в Keitaro",
+    "offer.search_ph": "Поиск оффера по id или названию",
+    "offer.fallback_name": "Оффер {id}",
+    "offer.pinned": "закреплён",
+    "campaign.view": "Открыть в KT",
+    "stream.position": "позиция {n}",
+    "stream.no_offers": "В этом потоке нет офферов.",
+    "stream.pending": {
+      one: "{n} неопубликованное изменение",
+      few: "{n} неопубликованных изменения",
+      many: "{n} неопубликованных изменений",
+    },
+    "table.offer": "Оффер",
+    "table.share": "Доля",
+    "btn.fetch": "Получить потоки из KT",
+    "btn.reload": "Обновить список",
+    "btn.pin": "Закрепить",
+    "btn.unpin": "Открепить",
+    "btn.remove": "Удалить",
+    "btn.bring_back": "Вернуть",
+    "btn.add": "Добавить",
+    "btn.cancel": "Отмена",
+    "btn.push": "Опубликовать в KT",
+    "btn.undo": "Отменить",
+    "change.added": "Новый, не опубликован",
+    "change.removed": "Удаление не опубликовано",
+    "change.restored": "Возврат не опубликован",
+    "change.share": "Доля изменена",
+    "change.was": "Было {n}%",
+    "change.pending": "Не опубликовано",
+    "change.title": "Это изменение ещё не в Keitaro",
+    "toast.created": "Кампания создана: {name}",
+    "toast.fetched": "Потоки получены из Keitaro",
+    "toast.published": "Опубликовано в Keitaro",
+    "toast.cancelled": "Изменения отменены",
+    "toast.removed": "Оффер удалён: {name}",
+    "toast.dismiss": "Закрыть",
+    "confirm.push_title": "Опубликовать в Keitaro?",
+    "confirm.push_note": "Это изменит распределение трафика в Keitaro.",
+    "confirm.push_button": "Опубликовать",
+    "confirm.add": "Добавить: {name} ({share}%)",
+    "confirm.remove": "Удалить: {name}",
+    "confirm.restore": "Вернуть: {name} ({share}%)",
+    "confirm.share": "Изменить: {name}, {old}% \u2192 {share}%",
+    "err.server": "Нет связи с сервером",
+    "err.request_failed": "Ошибка запроса ({status})",
+    "err.invalid_input": "Проверьте введённые данные",
+    "err.pick_offer": "Выберите оффер из списка или введите его id",
+    "err.pick_campaign": "Сначала выберите кампанию",
+    "error.name_required": "Укажите название кампании",
+    "error.name_too_long": "Название кампании слишком длинное (максимум {max} символов)",
+    "error.country_required": "Укажите гео (код страны)",
+    "error.unknown_country": "Неизвестный код страны: {country}",
+    "error.offer_id_invalid": "Id оффера должен быть положительным числом",
+    "error.offer_not_found": "Оффер {id} не существует",
+    "error.offer_check_failed": "Не удалось проверить оффер. {reason}",
+    "error.campaign_create_failed": "Не удалось создать кампанию. {reason}",
+    "error.streams_failed_deleted": "Не удалось создать потоки. {reason} Незавершённая кампания удалена.",
+    "error.streams_failed_left": "Не удалось создать потоки. {reason} Незавершённую кампанию {campaign} не удалось удалить, удалите её в Keitaro.",
+    "error.campaign_loaded_failed": "Кампания {id} создана в Keitaro, но загрузить её не удалось: {reason}",
+    "error.offer_not_in_stream": "Оффера {id} нет в этом потоке",
+    "error.offer_already_in_stream": "Оффер {id} уже есть в этом потоке",
+    "error.stream_not_editable": "В этом потоке нет офферов, его нельзя редактировать",
+    "error.offer_already_removed": "Оффер {id} уже удалён",
+    "error.offer_not_removed": "Оффер {id} не был удалён",
+    "error.only_active_pinned": "Закреплять можно только активные офферы",
+    "error.push_no_active": "Для публикации в потоке должен быть хотя бы один активный оффер",
+    "error.push_sum": "Сумма долей {total}%, а не 100%. Добавьте, удалите или верните оффер, чтобы доли пересчитались",
+    "error.duplicate_offers": "Повторяющиеся id офферов",
+    "error.pin_out_of_range": "Закреплённая доля {share}% вне допустимого диапазона",
+    "error.pins_over_100": "Закреплённые доли дают {total}%, это больше 100%",
+    "error.all_pinned_not_100": "Все офферы закреплены, но дают {total}%, а не 100%",
+    "error.campaign_not_found": "Кампания не найдена",
+    "error.stream_not_found": "Поток не найден",
+  },
+};
+
+let lang = "en";
+try {
+  const saved = localStorage.getItem("lang");
+  if (saved === "en" || saved === "ru") lang = saved;
+} catch (error) { /* storage can be blocked; English stays */ }
+
+const hasKey = (key) => I18N.en[key] !== undefined;
+
+function fill(template, params) {
+  return String(template).replace(/\{(\w+)\}/g, (match, name) =>
+    params && params[name] != null ? params[name] : "");
+}
+
+function t(key, params) {
+  const entry = I18N[lang][key] !== undefined ? I18N[lang][key] : I18N.en[key];
+  return fill(entry !== undefined ? entry : key, params);
+}
+
+function pluralForm(n) {
+  if (lang === "ru") {
+    const last = n % 10;
+    const lastTwo = n % 100;
+    if (last === 1 && lastTwo !== 11) return "one";
+    if (last >= 2 && last <= 4 && (lastTwo < 12 || lastTwo > 14)) return "few";
+    return "many";
+  }
+  return n === 1 ? "one" : "other";
+}
+
+function tn(key, n) {
+  const entry = I18N[lang][key] !== undefined ? I18N[lang][key] : I18N.en[key];
+  const form = entry[pluralForm(n)] || entry.other || entry.many;
+  return fill(form, { n: n });
+}
+
+let prefix = "";
+
+function renderPrefixHint() {
+  $("#prefix-hint").textContent = prefix ? t("create.prefix_hint", { prefix: prefix }) : "";
+}
+
+function applyStaticTexts() {
+  document.documentElement.lang = lang;
+  document.querySelectorAll("[data-i18n]").forEach((node) => {
+    node.textContent = t(node.getAttribute("data-i18n"));
+  });
+  document.querySelectorAll("[data-i18n-placeholder]").forEach((node) => {
+    node.setAttribute("placeholder", t(node.getAttribute("data-i18n-placeholder")));
+  });
+  document.querySelectorAll("[data-lang]").forEach((button) => {
+    button.setAttribute("aria-pressed", String(button.getAttribute("data-lang") === lang));
+  });
+  renderPrefixHint();
+}
+
+function setLanguage(next) {
+  if (next !== "en" && next !== "ru") return;
+  lang = next;
+  try { localStorage.setItem("lang", lang); } catch (error) { /* ignore */ }
+  applyStaticTexts();
+  renderCampaign();
+}
+
+/* ---- small helpers ---------------------------------------------------------- */
 
 function el(tag, props, ...children) {
   const node = document.createElement(tag);
@@ -279,6 +537,19 @@ function el(tag, props, ...children) {
   return node;
 }
 
+// An Error that knows its translation key, so it can be shown in either language.
+function failure(i18nKey, params, fallbackText) {
+  const error = new Error(fallbackText || i18nKey);
+  error.i18n = i18nKey;
+  error.params = params || {};
+  return error;
+}
+
+function errorText(error) {
+  if (error.i18n && hasKey(error.i18n)) return t(error.i18n, error.params);
+  return error.message;
+}
+
 async function api(method, path, body) {
   const options = { method: method, headers: {} };
   if (body !== undefined) {
@@ -289,17 +560,26 @@ async function api(method, path, body) {
   try {
     response = await fetch(path, options);
   } catch (error) {
-    throw new Error("Cannot reach the server");
+    throw failure("err.server", {}, "Cannot reach the server");
   }
   let data = null;
   try { data = await response.json(); } catch (error) { /* empty body */ }
   if (!response.ok) {
-    let detail = data && data.detail;
-    if (Array.isArray(detail)) detail = detail.map((item) => item.msg).join("; ");
-    throw new Error(detail || "Request failed (" + response.status + ")");
+    const detail = data && data.detail;
+    if (data && data.code) {
+      throw failure("error." + data.code, data.params, typeof detail === "string" ? detail : undefined);
+    }
+    if (Array.isArray(detail)) {
+      throw failure("err.invalid_input", {}, detail.map((item) => item.msg).join("; "));
+    }
+    if (typeof detail === "string") throw new Error(detail);  // e.g. a message from Keitaro itself
+    throw failure("err.request_failed", { status: response.status },
+      "Request failed (" + response.status + ")");
   }
   return data;
 }
+
+/* ---- toasts (sonner style) ------------------------------------------------------ */
 
 const MAX_TOASTS = 4;
 
@@ -309,27 +589,87 @@ function dismissToast(toast) {
   setTimeout(() => toast.remove(), 160);
 }
 
-// kind is "ok" or "error"; errors stay longer. Hovering pauses the timer.
-function showMessage(text, kind) {
+// options: text, kind ("ok" | "error" | "confirm"), title, lines, actions, persistent, duration
+function showToast(options) {
   const container = $("#toasts");
-  const duration = kind === "error" ? 8000 : 3500;
+  const kind = options.kind || "ok";
+  const persistent = Boolean(options.persistent);
+  const duration = options.duration || (kind === "error" ? 8000 : 3500);
+  const icons = { ok: "\u2713", error: "!", confirm: "?" };
+  const roles = { ok: "status", error: "alert", confirm: "alertdialog" };
   let timer = null;
 
-  const toast = el("li", { class: "toast " + kind, role: kind === "error" ? "alert" : "status" },
-    el("span", { class: "toast-icon", "aria-hidden": "true" }, kind === "error" ? "!" : "\u2713"),
-    el("span", { class: "toast-text" }, text),
-    el("button", {
-      type: "button", class: "toast-close", "aria-label": "Dismiss",
+  const parts = [];
+  if (options.title) parts.push(el("strong", { class: "toast-title" }, options.title));
+  if (options.text) parts.push(el("span", { class: "toast-text" }, options.text));
+  if (options.lines && options.lines.length) {
+    parts.push(el("ul", { class: "toast-lines" }, options.lines.map((line) => el("li", {}, line))));
+  }
+  if (options.actions && options.actions.length) {
+    parts.push(el("div", { class: "toast-actions" }, options.actions.map((action) =>
+      el("button", {
+        type: "button",
+        class: "small" + (action.primary ? " primary" : ""),
+        onclick: () => { dismissToast(toast); action.onclick(); },
+      }, action.label))));
+  }
+
+  const toast = el("li", { class: "toast " + kind, role: roles[kind] },
+    el("span", { class: "toast-icon", "aria-hidden": "true" }, icons[kind]),
+    el("div", { class: "toast-body" }, parts),
+    persistent ? null : el("button", {
+      type: "button", class: "toast-close", "aria-label": t("toast.dismiss"),
       onclick: () => dismissToast(toast),
     }, "\u00d7"));
 
-  const start = () => { timer = setTimeout(() => dismissToast(toast), duration); };
-  toast.addEventListener("mouseenter", () => clearTimeout(timer));
-  toast.addEventListener("mouseleave", start);
-
   container.append(toast);
-  while (container.children.length > MAX_TOASTS) container.firstChild.remove();
-  start();
+  while (container.children.length > MAX_TOASTS) {
+    const oldest = Array.from(container.children).find((node) => !node.classList.contains("confirm"));
+    if (!oldest) break;
+    oldest.remove();
+  }
+
+  if (!persistent) {
+    const start = () => { timer = setTimeout(() => dismissToast(toast), duration); };
+    toast.addEventListener("mouseenter", () => clearTimeout(timer));
+    toast.addEventListener("mouseleave", start);
+    start();
+  }
+  return toast;
+}
+
+function showMessage(text, kind) {
+  showToast({ text: text, kind: kind });
+}
+
+// Resolves true when the user confirms, false on Cancel or Escape.
+function confirmToast(options) {
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = (answer) => {
+      if (settled) return;
+      settled = true;
+      document.removeEventListener("keydown", onKey);
+      resolve(answer);
+    };
+    const onKey = (event) => {
+      if (event.key === "Escape") { dismissToast(toast); finish(false); }
+    };
+    const toast = showToast({
+      kind: "confirm",
+      persistent: true,
+      title: options.title,
+      text: options.note,
+      lines: options.lines,
+      actions: [
+        { label: t("btn.cancel"), onclick: () => finish(false) },
+        { label: options.confirmLabel, primary: true, onclick: () => finish(true) },
+      ],
+    });
+    document.addEventListener("keydown", onKey);
+    const primary = toast.querySelector(".toast-actions .primary");
+    if (primary) primary.focus();
+  });
 }
 
 async function run(button, work) {
@@ -337,19 +677,20 @@ async function run(button, work) {
   try {
     await work();
   } catch (error) {
-    showMessage(error.message, "error");
+    showToast({ text: errorText(error), kind: "error" });
   } finally {
     if (button) button.disabled = false;
   }
 }
 
-/* ---- offer autocomplete ---------------------------------------------------- */
+/* ---- offer autocomplete -------------------------------------------------------- */
 
-function offerPicker(placeholder, inputId) {
+function offerPicker(inputId) {
   let selected = null;
   let timer = null;
   const input = el("input", {
-    id: inputId, type: "text", placeholder: placeholder, autocomplete: "off",
+    id: inputId, type: "text", autocomplete: "off",
+    placeholder: t("offer.search_ph"), "data-i18n-placeholder": "offer.search_ph",
   });
   const list = el("ul", { class: "suggestions", hidden: true });
   const wrap = el("div", { class: "picker" }, input, list);
@@ -367,7 +708,7 @@ function offerPicker(placeholder, inputId) {
       const offers = await api("GET", "/api/offers?q=" + encodeURIComponent(query));
       list.replaceChildren(...offers.map((offer) => el("li", {},
         el("button", { type: "button", onclick: () => choose(offer) },
-          offer.name + (offer.country.length ? "  ·  " + offer.country.join(", ") : "")))));
+          offer.name + (offer.country.length ? "  \u00b7  " + offer.country.join(", ") : "")))));
       list.hidden = offers.length === 0;
     } catch (error) {
       list.hidden = true;
@@ -396,7 +737,7 @@ function offerPicker(placeholder, inputId) {
   };
 }
 
-/* ---- campaign view ----------------------------------------------------------- */
+/* ---- campaign view ---------------------------------------------------------------- */
 
 let campaign = null;
 
@@ -409,18 +750,70 @@ async function streamAction(stream, method, path, body, doneText) {
   const updated = await api(method, "/api/streams/" + stream.id + path, body);
   replaceStream(updated);
   if (doneText) showMessage(doneText, "ok");
+  return updated;
 }
 
 async function fetchCampaign() {
   campaign = await api("POST", "/api/campaigns/" + campaign.id + "/fetch");
   renderCampaign();
-  showMessage("Streams fetched from Keitaro", "ok");
+  showMessage(t("toast.fetched"), "ok");
+}
+
+function offerName(offer) {
+  return offer.name || t("offer.fallback_name", { id: offer.offer_id });
+}
+
+function changeBadge(offer) {
+  const keys = {
+    added: "change.added",
+    removed: "change.removed",
+    restored: "change.restored",
+    share: "change.share",
+  };
+  let text = t(keys[offer.change] || "change.pending");
+  if (offer.change === "share" && offer.published_share != null) {
+    text = t("change.was", { n: offer.published_share });
+  }
+  return el("span", { class: "badge", title: t("change.title") }, text);
+}
+
+// One line of the "what will be published" list in the confirmation.
+function describeChange(offer) {
+  const params = { name: offerName(offer), share: offer.share, old: offer.published_share };
+  const keys = {
+    added: "confirm.add",
+    removed: "confirm.remove",
+    restored: "confirm.restore",
+    share: "confirm.share",
+  };
+  return t(keys[offer.change] || "confirm.share", params);
+}
+
+async function removeOffer(stream, offer) {
+  const updated = await api("DELETE", "/api/streams/" + stream.id + "/offers/" + offer.offer_id);
+  replaceStream(updated);
+  // A pushed offer stays in the list (greyed out); one that was never pushed is dropped.
+  const stillListed = updated.offers.some((item) => item.offer_id === offer.offer_id);
+  showToast({
+    kind: "ok",
+    duration: 6000,
+    text: t("toast.removed", { name: offerName(offer) }),
+    actions: [{
+      label: t("btn.undo"),
+      onclick: () => run(null, async () => {
+        const base = "/api/streams/" + stream.id + "/offers";
+        const restored = stillListed
+          ? await api("POST", base + "/" + offer.offer_id + "/bring-back")
+          : await api("POST", base, { offer_id: offer.offer_id });
+        replaceStream(restored);
+      }),
+    }],
+  });
 }
 
 function offerRow(stream, offer) {
   const removed = offer.status === "removed";
   const base = "/offers/" + offer.offer_id;
-  const label = offer.name || ("Offer " + offer.offer_id);
 
   const buttons = [];
   if (removed) {
@@ -428,68 +821,76 @@ function offerRow(stream, offer) {
       type: "button", class: "small",
       onclick: (event) => run(event.currentTarget,
         () => streamAction(stream, "POST", base + "/bring-back")),
-    }, "Bring back"));
+    }, t("btn.bring_back")));
   } else {
     buttons.push(el("button", {
       type: "button", class: "small",
       onclick: (event) => run(event.currentTarget,
         () => streamAction(stream, "PUT", base + "/pin", { pinned: !offer.pinned })),
-    }, offer.pinned ? "Unpin" : "Pin"));
+    }, offer.pinned ? t("btn.unpin") : t("btn.pin")));
     buttons.push(" ");
     buttons.push(el("button", {
       type: "button", class: "small danger",
-      onclick: (event) => run(event.currentTarget,
-        () => streamAction(stream, "DELETE", base)),
-    }, "Remove"));
+      onclick: (event) => run(event.currentTarget, () => removeOffer(stream, offer)),
+    }, t("btn.remove")));
   }
 
-  return el("tr", { class: removed ? "removed" : "" },
-    el("td", { class: "name" }, label,
-      offer.pinned ? el("span", { class: "pinned-mark" }, "pinned") : null),
+  const rowClass = (removed ? "removed" : "") + (offer.dirty ? " dirty-row" : "");
+  return el("tr", { class: rowClass.trim() },
+    el("td", { class: "name" }, offerName(offer),
+      offer.pinned ? el("span", { class: "pinned-mark" }, t("offer.pinned")) : null,
+      offer.dirty ? changeBadge(offer) : null),
     el("td", { class: "share" }, offer.share + "%"),
     el("td", { class: "actions" }, buttons));
 }
 
 function renderStream(stream) {
-  const card = el("section", { class: "stream" + (stream.dirty ? " dirty" : "") });
+  const pending = stream.offers.filter((offer) => offer.dirty).length;
+  const card = el("section", { class: "stream" });
   card.append(el("div", { class: "stream-head" },
     el("h3", {}, stream.name),
-    el("span", { class: "muted" }, "position " + stream.position),
-    stream.dirty ? el("span", { class: "badge" }, "Unpublished changes") : null));
+    el("span", { class: "muted" }, t("stream.position", { n: stream.position })),
+    pending ? el("span", { class: "badge" }, tn("stream.pending", pending)) : null));
 
   if (!stream.has_offers) {
-    card.append(el("p", { class: "muted" }, "No offers in this stream."));
+    card.append(el("p", { class: "muted" }, t("stream.no_offers")));
     return card;
   }
 
   card.append(el("div", { class: "table-wrap" }, el("table", {},
     el("thead", {}, el("tr", {},
-      el("th", {}, "Offer"), el("th", { class: "share" }, "Share"), el("th", {}))),
+      el("th", {}, t("table.offer")), el("th", { class: "share" }, t("table.share")), el("th", {}))),
     el("tbody", {}, stream.offers.map((offer) => offerRow(stream, offer))))));
 
-  const picker = offerPicker("Search an offer by id or name", "add-" + stream.id);
+  const picker = offerPicker("add-" + stream.id);
   const addButton = el("button", {
     type: "button",
     onclick: (event) => run(event.currentTarget, async () => {
       const offerId = picker.value();
-      if (offerId == null) {
-        throw new Error("Pick an offer from the list or type its id");
-      }
+      if (offerId == null) throw failure("err.pick_offer", {}, "Pick an offer from the list or type its id");
       await streamAction(stream, "POST", "/offers", { offer_id: offerId });
     }),
-  }, "Add");
+  }, t("btn.add"));
 
   const cancelButton = el("button", {
     type: "button", disabled: !stream.dirty,
     onclick: (event) => run(event.currentTarget,
-      () => streamAction(stream, "POST", "/cancel", undefined, "Changes cancelled")),
-  }, "Cancel");
+      () => streamAction(stream, "POST", "/cancel", undefined, t("toast.cancelled"))),
+  }, t("btn.cancel"));
 
   const pushButton = el("button", {
     type: "button", class: "primary", disabled: !stream.dirty,
-    onclick: (event) => run(event.currentTarget,
-      () => streamAction(stream, "POST", "/push", undefined, "Published to Keitaro")),
-  }, "Push to KT");
+    onclick: (event) => run(event.currentTarget, async () => {
+      const confirmed = await confirmToast({
+        title: t("confirm.push_title"),
+        note: t("confirm.push_note"),
+        lines: stream.offers.filter((offer) => offer.dirty).map(describeChange),
+        confirmLabel: t("confirm.push_button"),
+      });
+      if (!confirmed) return;
+      await streamAction(stream, "POST", "/push", undefined, t("toast.published"));
+    }),
+  }, t("btn.push"));
 
   card.append(el("div", { class: "stream-actions" },
     picker.element, addButton, el("span", { class: "spacer" }), cancelButton, pushButton));
@@ -503,17 +904,17 @@ function renderCampaign() {
   root.append(el("div", { class: "card" },
     el("div", { class: "campaign-head" },
       el("h2", {}, campaign.name),
-      el("a", { href: campaign.admin_url, target: "_blank", rel: "noopener" }, "View in KT"),
+      el("a", { href: campaign.admin_url, target: "_blank", rel: "noopener" }, t("campaign.view")),
       el("button", {
         type: "button",
         onclick: (event) => run(event.currentTarget, fetchCampaign),
-      }, "Fetch streams from KT")),
+      }, t("btn.fetch"))),
     campaign.streams.map(renderStream)));
 }
 
-/* ---- the two cards at the top -------------------------------------------------- */
+/* ---- the two cards at the top ------------------------------------------------------ */
 
-const createPicker = offerPicker("Search an offer by id or name", "create-offer");
+const createPicker = offerPicker("create-offer");
 $("#create-offer-field").append(createPicker.element);
 
 async function loadKeitaroCampaigns() {
@@ -527,14 +928,14 @@ async function loadKeitaroCampaigns() {
 $("#create-button").addEventListener("click", (event) =>
   run(event.currentTarget, async () => {
     const offerId = createPicker.value();
-    if (offerId == null) throw new Error("Pick an offer from the list or type its id");
+    if (offerId == null) throw failure("err.pick_offer", {}, "Pick an offer from the list or type its id");
     campaign = await api("POST", "/api/campaigns", {
       name: $("#name").value,
       countries: $("#countries").value,
       offer_id: offerId,
     });
     renderCampaign();
-    showMessage("Campaign created: " + campaign.name, "ok");
+    showMessage(t("toast.created", { name: campaign.name }), "ok");
     $("#name").value = "";
     createPicker.clear();
     await loadKeitaroCampaigns();
@@ -543,25 +944,29 @@ $("#create-button").addEventListener("click", (event) =>
 $("#open-button").addEventListener("click", (event) =>
   run(event.currentTarget, async () => {
     const id = parseInt($("#campaign-select").value, 10);
-    if (!id) throw new Error("Choose a campaign first");
+    if (!id) throw failure("err.pick_campaign", {}, "Choose a campaign first");
     campaign = await api("POST", "/api/campaigns/import", { keitaro_id: id });
     renderCampaign();
-    showMessage("Streams fetched from Keitaro", "ok");
+    showMessage(t("toast.fetched"), "ok");
   }));
 
 $("#reload-button").addEventListener("click", (event) =>
   run(event.currentTarget, loadKeitaroCampaigns));
 
+document.querySelectorAll("[data-lang]").forEach((button) =>
+  button.addEventListener("click", () => setLanguage(button.getAttribute("data-lang"))));
+
 (async function init() {
+  applyStaticTexts();
   try {
     const config = await api("GET", "/api/config");
-    $("#prefix-hint").textContent =
-      "The prefix " + config.campaign_prefix + " is added to the name automatically.";
+    prefix = config.campaign_prefix;
+    renderPrefixHint();
   } catch (error) { /* the hint is optional */ }
   try {
     await loadKeitaroCampaigns();
   } catch (error) {
-    showMessage(error.message, "error");
+    showToast({ text: errorText(error), kind: "error" });
   }
 })();
 </script>

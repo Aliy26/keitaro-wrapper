@@ -23,7 +23,7 @@ plain HTML and JavaScript with no build step.
 ## Setup
 
 ```bash
-git clone <repository-url>
+git clone https://github.com/Aliy26/keitaro-wrapper.git
 cd keitaro-wrapper
 
 python3 -m venv .venv
@@ -42,7 +42,7 @@ Edit `.env`:
 | `KEITARO_DOMAIN_ID` | Domain given to new campaigns (emulator: `1813`) |
 | `KEITARO_GROUP_ID` | Campaign group (emulator: `10332`, FORTESTS) |
 | `KEITARO_SOURCE_ID` | Traffic source (emulator: `836`, FORTESTS) |
-| `CAMPAIGN_PREFIX` | Added to every campaign name, e.g. `test_ivanov_` |
+| `CAMPAIGN_PREFIX` | Added to every campaign name, e.g. `test_imamaliev_` |
 | `DATABASE_URL` | Optional. Defaults to `sqlite:///./keitaro_wrapper.db` |
 
 ## Database migrations
@@ -53,7 +53,7 @@ alembic upgrade head
 
 This creates the SQLite file and its three tables (`campaigns`, `streams`,
 `stream_offers`). After changing a model, generate a new migration with
-`alembic revision --autogenerate -m "describe the change"` and apply it with
+`alembic revision --autogenerate -m "add notes to campaigns"` and apply it with
 the command above.
 
 ## Run
@@ -70,6 +70,12 @@ Open <http://127.0.0.1:8000>.
   campaigns and click *Fetch streams from KT*.
 - **Edit:** use Add, Remove, Bring back, Pin/Unpin on the offers stream, then
   *Push to KT* (or *Cancel*).
+- **Language:** the page opens in English. The EN/RU switch in the top right
+  changes the whole interface, error messages included. In Russian it uses the
+  Keitaro terms (the *Push to KT* button is called "Опубликовать в KT").
+- **Confirmation and Undo:** *Push to KT* asks for confirmation and lists what
+  will change. *Remove* is only a draft change, so it has no confirmation; a
+  toast with an *Undo* button appears instead.
 
 ## Tests
 

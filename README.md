@@ -24,7 +24,7 @@
 ## Установка
 
 ```bash
-git clone <адрес-репозитория>
+git clone https://github.com/Aliy26/keitaro-wrapper.git
 cd keitaro-wrapper
 
 python3 -m venv .venv
@@ -43,7 +43,7 @@ cp .env.example .env
 | `KEITARO_DOMAIN_ID` | Домен для новых кампаний (эмулятор: `1813`) |
 | `KEITARO_GROUP_ID` | Группа кампаний (эмулятор: `10332`, FORTESTS) |
 | `KEITARO_SOURCE_ID` | Источник трафика (эмулятор: `836`, FORTESTS) |
-| `CAMPAIGN_PREFIX` | Префикс, который добавляется к названию каждой кампании, например `test_ivanov_` |
+| `CAMPAIGN_PREFIX` | Префикс, который добавляется к названию каждой кампании, например `test_imamaliev_` |
 | `DATABASE_URL` | Необязательно. По умолчанию `sqlite:///./keitaro_wrapper.db` |
 
 ## Миграции базы данных
@@ -54,7 +54,7 @@ alembic upgrade head
 
 Команда создаёт файл SQLite и три таблицы (`campaigns`, `streams`,
 `stream_offers`). После изменения модели создайте новую миграцию командой
-`alembic revision --autogenerate -m "описание изменения"` и примените её
+`alembic revision --autogenerate -m "add notes to campaigns"` и примените её
 командой выше.
 
 ## Запуск
@@ -71,6 +71,14 @@ uvicorn app.main:app --reload
   Keitaro и нажмите *Fetch streams from KT*.
 - **Редактирование:** в потоке с офферами используйте Add, Remove, Bring back,
   Pin/Unpin, затем *Push to KT* (или *Cancel*).
+- **Язык:** страница открывается на английском. Переключатель EN/RU в правом
+  верхнем углу меняет язык всего интерфейса, включая сообщения об ошибках. На
+  русском используются термины Keitaro (кнопка *Push to KT* называется
+  «Опубликовать в KT»).
+- **Подтверждение и отмена:** перед публикацией приложение просит подтверждение
+  и показывает список изменений. Удаление оффера это только черновое изменение,
+  поэтому подтверждения нет: вместо него появляется уведомление с кнопкой
+  «Отменить».
 
 ## Тесты
 

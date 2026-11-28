@@ -38,14 +38,23 @@ ISO_COUNTRY_CODES = frozenset(
 class ValidationError(ValueError):
     """The user's input is wrong. Nothing was created."""
 
+    def __init__(self, message: str, code: str = None, **params):
+        super().__init__(message)
+        self.code = code
+        self.params = params
+
 
 class CreationError(Exception):
     """Keitaro failed while creating the campaign."""
 
-    def __init__(self, message: str, campaign_id: int = None):
+    def __init__(
+        self, message: str, campaign_id: int = None, code: str = None, **params
+    ):
         super().__init__(message)
         self.message = message
         self.campaign_id = campaign_id
+        self.code = code
+        self.params = params
 
 
 @dataclass
@@ -61,12 +70,14 @@ class CreatedCampaign:
 def normalize_name(raw: str, prefix: str) -> str:
     name = " ".join((raw or "").split())
     if not name:
-        raise ValidationError("Campaign name is required")
+        raise ValidationError("Campaign name is required", code="name_required")
     if not name.startswith(prefix):
         name = prefix + name
     if len(name) > MAX_NAME_LENGTH:
         raise ValidationError(
-            "Campaign name is too long (max " + str(MAX_NAME_LENGTH) + " characters)"
+            "Campaign name is too long (max " + str(MAX_NAME_LENGTH) + " characters)",
+            code="name_too_long",
+            max=MAX_NAME_LENGTH,
         )
     return name
 
@@ -78,11 +89,15 @@ def normalize_countries(raw: str) -> List[str]:
         if not code:
             continue
         if code not in ISO_COUNTRY_CODES:
-            raise ValidationError("Unknown country code: " + code)
+            raise ValidationError(
+                "Unknown country code: " + code,
+                code="unknown_country",
+                country=code,
+            )
         if code not in codes:
             codes.append(code)
     if not codes:
-        raise ValidationError("Country code is required")
+        raise ValidationError("Country code is required", code="country_required")
     return codes
 
 
@@ -107,21 +122,35 @@ def create_campaign_with_streams(
     full_name = normalize_name(name, prefix)
     codes = normalize_countries(countries)
     if not isinstance(offer_id, int) or isinstance(offer_id, bool) or offer_id <= 0:
-        raise ValidationError("Offer id must be a positive number")
+        raise ValidationError(
+            "Offer id must be a positive number", code="offer_id_invalid"
+        )
 
     # 2. The offer has to exist.
     try:
         client.get_offer(offer_id)
     except KeitaroError as exc:
         if exc.status_code == 404:
-            raise ValidationError("Offer " + str(offer_id) + " does not exist")
-        raise CreationError("Could not check the offer. " + exc.message)
+            raise ValidationError(
+                "Offer " + str(offer_id) + " does not exist",
+                code="offer_not_found",
+                id=offer_id,
+            )
+        raise CreationError(
+            "Could not check the offer. " + exc.message,
+            code="offer_check_failed",
+            reason=exc.message,
+        )
 
     # 3. Create the campaign, then its two streams (geo stream first).
     try:
         campaign = client.create_campaign(full_name, domain_id, group_id, source_id)
     except KeitaroError as exc:
-        raise CreationError("Could not create the campaign. " + exc.message)
+        raise CreationError(
+            "Could not create the campaign. " + exc.message,
+            code="campaign_create_failed",
+            reason=exc.message,
+        )
 
     campaign_id = campaign["id"]
     try:
@@ -132,14 +161,19 @@ def create_campaign_with_streams(
         try:
             client.delete_campaign(campaign_id)
             cleanup = "The unfinished campaign was deleted."
+            code = "streams_failed_deleted"
         except KeitaroError:
             cleanup = (
                 "The unfinished campaign " + str(campaign_id)
                 + " could not be deleted; please remove it in Keitaro."
             )
+            code = "streams_failed_left"
         raise CreationError(
             "Could not create the streams. " + exc.message + " " + cleanup,
             campaign_id=campaign_id,
+            code=code,
+            reason=exc.message,
+            campaign=campaign_id,
         )
 
     return CreatedCampaign(

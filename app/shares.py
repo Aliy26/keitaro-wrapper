@@ -3,7 +3,15 @@ from typing import Dict, List, Optional
 
 
 class ShareError(ValueError):
-    """Raised when the shares cannot be made to add up to 100."""
+    """Raised when the shares cannot be made to add up to 100.
+
+    `code` and `params` let the page show the message in the user's language.
+    """
+
+    def __init__(self, message: str, code: str = None, **params):
+        super().__init__(message)
+        self.code = code
+        self.params = params
 
 
 @dataclass
@@ -23,7 +31,7 @@ def calculate_shares(offers: List[OfferInput]) -> Dict[int, int]:
     """
     ids = [o.offer_id for o in offers]
     if len(set(ids)) != len(ids):
-        raise ShareError("Duplicate offer ids")
+        raise ShareError("Duplicate offer ids", code="duplicate_offers")
 
     shares = {o.offer_id: 0 for o in offers}
     active = [o for o in offers if o.active]
@@ -32,14 +40,22 @@ def calculate_shares(offers: List[OfferInput]) -> Dict[int, int]:
 
     for o in active:
         if o.pinned_share is not None and not 0 <= o.pinned_share <= 100:
-            raise ShareError(f"Pinned share {o.pinned_share}% is out of range")
+            raise ShareError(
+                    f"Pinned share {o.pinned_share}% is out of range",
+                    code="pin_out_of_range",
+                    share=o.pinned_share,
+                )
 
     pinned = [o for o in active if o.pinned_share is not None]
     free = [o for o in active if o.pinned_share is None]
 
     pinned_total = sum(o.pinned_share for o in pinned)
     if pinned_total > 100:
-        raise ShareError(f"Pinned shares add up to {pinned_total}%, more than 100%")
+        raise ShareError(
+            f"Pinned shares add up to {pinned_total}%, more than 100%",
+            code="pins_over_100",
+            total=pinned_total,
+        )
 
     for o in pinned:
         shares[o.offer_id] = o.pinned_share
@@ -51,7 +67,9 @@ def calculate_shares(offers: List[OfferInput]) -> Dict[int, int]:
             shares[o.offer_id] = base + (1 if i < extra else 0)
     elif remaining != 0:
         raise ShareError(
-            f"All offers are pinned but add up to {pinned_total}%, not 100%"
+            f"All offers are pinned but add up to {pinned_total}%, not 100%",
+            code="all_pinned_not_100",
+            total=pinned_total,
         )
 
     return shares

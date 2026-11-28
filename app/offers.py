@@ -11,6 +11,11 @@ _cache = {"at": 0.0, "offers": []}
 class OfferNotFound(Exception):
     """The offer id does not exist in Keitaro."""
 
+    def __init__(self, message: str, code: str = "offer_not_found", **params):
+        super().__init__(message)
+        self.code = code
+        self.params = params
+
 
 def clear_cache() -> None:
     _cache["at"] = 0.0
@@ -51,5 +56,7 @@ def resolve_offer_name(client, offer_id: int) -> str:
         return client.get_offer(offer_id)["name"]
     except KeitaroError as exc:
         if exc.status_code == 404:
-            raise OfferNotFound("Offer " + str(offer_id) + " does not exist")
+            raise OfferNotFound(
+                "Offer " + str(offer_id) + " does not exist", id=offer_id
+            )
         raise
